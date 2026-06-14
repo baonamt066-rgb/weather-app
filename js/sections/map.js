@@ -180,13 +180,13 @@ async function renderCountryMap(countryCode2Letter, baseTemp) {
     if (!map) return;
 
     try {
-        // [Bước 1]: Gọi API RestCountries để tìm mã quốc gia 3 ký tự (cca3) phục vụ việc lấy file GeoJSON ranh giới
-        const resCountry = await fetch(`https://restcountries.com/v3.1/alpha/${countryCode2Letter}`);
-        const countryData = await resCountry.json();
-        const cca3 = countryData[0].cca3.toUpperCase(); // Ví dụ: 'VNM', 'JPN'
+        // [Bước 1]: Tra cứu mã quốc gia 3 ký tự (cca3) từ bảng dữ liệu tĩnh (thay thế API restcountries.com bị chặn CORS)
+        const countryInfo = findCountryByCode(countryCode2Letter);
+        if (!countryInfo) throw new Error("Không tìm thấy quốc gia.");
+        const cca3 = countryInfo.cca3.toUpperCase(); // Ví dụ: 'VNM', 'JPN'
 
-        // Cập nhật tên quốc gia bằng Tiếng Việt (nếu có trong dữ liệu dịch) và hiển thị nhiệt độ nền
-        document.getElementById('map-country-name').innerText = countryData[0].translations?.vie?.common || countryData[0].name.common;
+        // Cập nhật tên quốc gia bằng Tiếng Việt và hiển thị nhiệt độ nền
+        document.getElementById('map-country-name').innerText = countryInfo.nameVi || countryInfo.nameEn;
         document.getElementById('map-base-temp').innerText = `Nhiệt độ nền: ${formatTempRound(baseTemp)}°${currentUnitSys}`;
 
         // [Bước 2]: Tải file GeoJSON định dạng ranh giới địa lý chi tiết của quốc gia từ kho dữ liệu Github công cộng
@@ -318,15 +318,9 @@ async function processCountrySearch(countryName) {
     loading.style.display = 'block';
 
     try {
-        // Gọi API tìm kiếm quốc gia theo tên đầy đủ chính xác trước
-        let resCountry = await fetch(`https://restcountries.com/v3.1/name/${countryName}?fullText=true`);
-        if (!resCountry.ok) {
-            // Nếu không tìm thấy, gọi lại theo cơ chế tìm kiếm từ khóa tương đối (Fuzzy Search) phòng khi người dùng gõ tắt
-            resCountry = await fetch(`https://restcountries.com/v3.1/name/${countryName}`);
-            if (!resCountry.ok) throw new Error(`Không tìm thấy quốc gia "${countryName}". Vui lòng thử lại.`);
-        }
-        const countryData = await resCountry.json();
-        const cInfo = countryData[0];
+        // Tra cứu quốc gia từ bảng dữ liệu tĩnh (thay thế API restcountries.com bị chặn CORS)
+        const cInfo = findCountryByName(countryName);
+        if (!cInfo) throw new Error(`Không tìm thấy quốc gia "${countryName}". Vui lòng thử lại.`);
 
         const lat = cInfo.latlng[0];
         const lon = cInfo.latlng[1];
@@ -346,7 +340,7 @@ async function processCountrySearch(countryName) {
         }
 
         // Cập nhật nhãn thông tin lên màn hình lớn
-        document.getElementById('country-name-display').innerText = cInfo.name.common;
+        document.getElementById('country-name-display').innerText = cInfo.nameEn;
         document.getElementById('base-temp-display').innerText = `Nhiệt độ nền: ${formatTempFixed(baseTemp)}°${currentUnitSys}`;
 
         // Tải ranh giới địa lý chi tiết cho bản đồ lớn
